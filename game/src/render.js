@@ -3,6 +3,7 @@
 // on the one canvas, so a screenshot of the game shows the whole game.
 
 import { FUEL, HULL, PLANET_PAINT, RANKS, STAR, WORLD } from './config.js';
+import { dangerWarning } from './world.js';
 import { createRandom } from './random.js';
 
 export const SCREEN_TITLE = 'title';
@@ -50,6 +51,21 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   canvas.width = VIEW.width;
   canvas.height = VIEW.height;
+
+  /**
+   * Text that stays readable over bright planet and star backgrounds: a dark stroke
+   * under the bright fill, so the letters never wash out against a lit sphere.
+   * Call with font and fillStyle already set; textAlign is the caller's.
+   */
+  function legibleText(text, x, y) {
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(4, 8, 18, 0.8)';
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
 
   // A fixed starfield and two nebulae, laid out once from a house seed: the backdrop never
   // changes between runs, only the camera's window over it does.
@@ -143,10 +159,10 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(x, y, STAR.radius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(120, 60, 0, 0.75)';
+    ctx.fillStyle = '#ffe9a8';
     ctx.font = '700 17px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(STAR.name.toUpperCase(), x, y + STAR.radius + 24);
+    legibleText(STAR.name.toUpperCase(), x, y + STAR.radius + 24);
     ctx.restore();
   }
 
@@ -174,10 +190,16 @@ export function createRenderer(canvas) {
         ctx.beginPath();
         ctx.arc(x, y, r + 40, -Math.PI / 2, -Math.PI / 2 + planet.scan * Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#b9ffd2';
+        // Dark pill behind the label so it reads over a bright sphere.
+        const scanText = `SCANNING ${Math.round(planet.scan * 100)}%`;
         ctx.font = '700 15px system-ui, sans-serif';
+        const tw = ctx.measureText(scanText).width;
+        ctx.fillStyle = 'rgba(4, 8, 18, 0.72)';
+        roundRect(ctx, x - tw / 2 - 10, y - r - 73, tw + 20, 24, 8);
+        ctx.fill();
+        ctx.fillStyle = '#b9ffd2';
         ctx.textAlign = 'center';
-        ctx.fillText(`SCANNING ${Math.round(planet.scan * 100)}%`, x, y - r - 56);
+        ctx.fillText(scanText, x, y - r - 56);
       }
       ctx.restore();
     }
@@ -260,25 +282,25 @@ export function createRenderer(canvas) {
     // The name plate: charted worlds get their name and kind; the rest stay a question.
     ctx.textAlign = 'center';
     if (planet.charted) {
-      ctx.fillStyle = '#eaf4ff';
+      ctx.fillStyle = '#ffffff';
       ctx.font = '700 16px system-ui, sans-serif';
-      ctx.fillText(planet.name, x, y + r + 24);
-      ctx.fillStyle = 'rgba(190, 215, 245, 0.85)';
+      legibleText(planet.name, x, y + r + 24);
+      ctx.fillStyle = '#d5e6ff';
       ctx.font = '12px system-ui, sans-serif';
-      ctx.fillText(`${planet.type} world — charted`, x, y + r + 42);
+      legibleText(`${planet.type} world — charted`, x, y + r + 42);
     } else if (planet.known) {
-      ctx.fillStyle = 'rgba(210, 226, 250, 0.9)';
+      ctx.fillStyle = '#eaf4ff';
       ctx.font = '700 15px system-ui, sans-serif';
-      ctx.fillText(planet.name, x, y + r + 24);
-      ctx.fillStyle = 'rgba(160, 185, 220, 0.8)';
+      legibleText(planet.name, x, y + r + 24);
+      ctx.fillStyle = '#cfe2ff';
       ctx.font = '12px system-ui, sans-serif';
-      ctx.fillText('uncharted — scan it', x, y + r + 42);
+      legibleText('uncharted — scan it', x, y + r + 42);
     } else {
-      ctx.fillStyle = 'rgba(190, 205, 230, 0.75)';
+      ctx.fillStyle = '#eaf4ff';
       ctx.font = '700 17px system-ui, sans-serif';
-      ctx.fillText('?', x, y + 6);
+      legibleText('?', x, y + 6);
       ctx.font = '12px system-ui, sans-serif';
-      ctx.fillText('unknown contact', x, y + r + 24);
+      legibleText('unknown contact', x, y + r + 24);
     }
   }
 
@@ -419,8 +441,8 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.restore();
       const dist = Math.round(Math.hypot(planet.x - state.ship.x, planet.y - state.ship.y));
-      ctx.fillStyle = 'rgba(200, 220, 250, 0.8)';
-      ctx.fillText(planet.known ? `${planet.name} ${dist}` : `${dist}`, ex, ey + 20);
+      ctx.fillStyle = '#eaf4ff';
+      legibleText(planet.known ? `${planet.name} ${dist}` : `${dist}`, ex, ey + 20);
     }
     ctx.restore();
   }
@@ -428,13 +450,13 @@ export function createRenderer(canvas) {
   /** The instruments: fuel, hull, heat, data and the mission clock, top left. */
   function drawInstruments(state) {
     ctx.save();
-    ctx.fillStyle = 'rgba(8, 13, 26, 0.78)';
+    ctx.fillStyle = 'rgba(8, 13, 26, 0.88)';
     roundRect(ctx, 16, 14, 348, 118, 12);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(120, 160, 220, 0.35)';
+    ctx.strokeStyle = 'rgba(120, 160, 220, 0.55)';
     ctx.stroke();
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#cfe2ff';
+    ctx.fillStyle = '#eaf4ff';
     ctx.font = '700 13px system-ui, sans-serif';
     ctx.fillText('FUEL', 32, 42);
     ctx.fillText('HULL', 32, 72);
@@ -444,26 +466,65 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#ffe9a8';
     ctx.font = '700 17px system-ui, sans-serif';
     ctx.fillText(`${state.data}`, 84, 104);
-    ctx.fillStyle = '#cfe2ff';
+    ctx.fillStyle = '#eaf4ff';
     ctx.font = '13px system-ui, sans-serif';
     ctx.fillText(`fuel ${Math.round(state.fuel)}`, 264, 42);
     ctx.fillText(`hull ${Math.max(0, Math.round(state.hull))}%`, 264, 72);
     if (state.heat > 0.02) {
-      ctx.fillStyle = '#ffb35e';
+      ctx.fillStyle = '#ffc46b';
       ctx.fillText(`heat ${Math.round(state.heat * 100)}%`, 264, 102);
     }
     // The clock and the charted count ride the top centre.
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(8, 13, 26, 0.78)';
+    ctx.fillStyle = 'rgba(8, 13, 26, 0.88)';
     roundRect(ctx, 512, 14, 256, 52, 12);
     ctx.fill();
     ctx.fillStyle = state.clockLeft < 45 ? '#ff9a7a' : '#eaf4ff';
     ctx.font = '700 21px system-ui, sans-serif';
     ctx.fillText(`⏱ ${clockText(state.clockLeft)}`, 586, 49);
-    ctx.fillStyle = '#cfe2ff';
+    ctx.fillStyle = '#eaf4ff';
     ctx.font = '700 15px system-ui, sans-serif';
     ctx.fillText(`CHARTED ${state.chartedCount}/${state.planets.length}`, 692, 48);
     ctx.restore();
+  }
+
+  /** The proximity warning: a pulsing banner under the clock, plus a ring on the rock. */
+  function drawWarning(state, cam) {
+    const warning = dangerWarning(state);
+    if (!warning) return;
+    const pulse = 0.72 + 0.28 * Math.sin(state.time * 6);
+    ctx.save();
+    ctx.textAlign = 'center';
+    const text = warning.kind === 'rock'
+      ? '⚠ ASTEROID CLOSE — BRAKE OR VEER OFF'
+      : '⚠ CORONA HEAT RISING — PULL AWAY';
+    ctx.font = '700 15px system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 40;
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = warning.kind === 'rock' ? 'rgba(120, 16, 10, 0.9)' : 'rgba(120, 58, 6, 0.9)';
+    roundRect(ctx, (VIEW.width - w) / 2, 76, w, 34, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 190, 120, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillText(text, VIEW.width / 2, 99);
+    ctx.restore();
+    // The threatening rock gets a pulsing ring, so the eye finds it at once.
+    if (warning.kind === 'rock') {
+      const rx = warning.x - cam.x;
+      const ry = warning.y - cam.y;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.strokeStyle = '#ff7a5e';
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(rx, ry, warning.radius + 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   /** The survey log: what was found, newest first, top right — the game's memory. */
@@ -471,10 +532,10 @@ export function createRenderer(canvas) {
     ctx.save();
     const w = 372;
     const x = VIEW.width - w - 16;
-    ctx.fillStyle = 'rgba(8, 13, 26, 0.78)';
+    ctx.fillStyle = 'rgba(8, 13, 26, 0.88)';
     roundRect(ctx, x, 80, w, 246, 12);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(120, 160, 220, 0.35)';
+    ctx.strokeStyle = 'rgba(120, 160, 220, 0.55)';
     ctx.stroke();
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffe9a8';
@@ -483,9 +544,9 @@ export function createRenderer(canvas) {
     ctx.font = '12.5px system-ui, sans-serif';
     let ly = 128;
     for (const entry of state.log.slice(0, 5)) {
-      ctx.fillStyle = 'rgba(150, 180, 225, 0.9)';
+      ctx.fillStyle = '#a8c8f0';
       ctx.fillText(entry.label, x + 16, ly);
-      ctx.fillStyle = '#e6eefb';
+      ctx.fillStyle = '#ffffff';
       const words = entry.text.split(' ');
       let line = '';
       for (const word of words) {
@@ -508,7 +569,7 @@ export function createRenderer(canvas) {
   function drawHint(state) {
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(8, 13, 26, 0.72)';
+    ctx.fillStyle = 'rgba(8, 13, 26, 0.85)';
     const text = state.beacon.active
       ? `⚑ Beacon run: chart ${state.beacon.targetName} within ${Math.ceil(state.beacon.left)}s for the bonus.`
       : state.hint;
@@ -516,9 +577,9 @@ export function createRenderer(canvas) {
     ctx.font = '14.5px system-ui, sans-serif';
     roundRect(ctx, (VIEW.width - w) / 2, VIEW.height - 52, w, 34, 10);
     ctx.fill();
-    ctx.fillStyle = '#eaf4ff';
+    ctx.fillStyle = '#ffffff';
     ctx.fillText(text, VIEW.width / 2, VIEW.height - 30);
-    ctx.fillStyle = 'rgba(170, 195, 230, 0.75)';
+    ctx.fillStyle = 'rgba(200, 220, 250, 0.9)';
     ctx.font = '12px system-ui, sans-serif';
     ctx.fillText('WASD / arrows thrust · Shift brake · click a world to lay a course · P pause · M sound', VIEW.width / 2, VIEW.height - 66);
     ctx.restore();
@@ -640,6 +701,7 @@ export function createRenderer(canvas) {
         drawInstruments(state);
         drawLog(state);
         drawEdgeMarkers(state, cam);
+        if (screen === SCREEN_PLAY) drawWarning(state, cam);
       }
       if (screen === SCREEN_PLAY) drawHint(state);
       if (screen === SCREEN_TITLE) drawTitle(state, best);
