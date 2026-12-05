@@ -5,7 +5,7 @@
 // scene instead of running the loop, paints it twice and sets window.__shotReady.
 
 import { BEST_KEY, STEP } from './config.js';
-import { createWorld, EVENT_CHARTED, EVENT_HIT, EVENT_OVER, EVENT_SCAN } from './world.js';
+import { createWorld, dangerWarning, EVENT_CHARTED, EVENT_HIT, EVENT_OVER, EVENT_SCAN } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_RESTART, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, uiRects } from './render.js';
@@ -64,6 +64,10 @@ function runGame() {
   let accumulator = 0;
   let last = performance.now();
   let cam = { x: 0, y: 0 };
+  // Proximity-warning beeps: only on a fresh danger (or a new kind), at most one
+  // beep every 2 s of game time, so a lingering danger never nags.
+  let lastWarning = null;
+  let lastWarnAt = -10;
 
   function announce(message) {
     status.textContent = message;
@@ -72,6 +76,8 @@ function runGame() {
   function startSurvey() {
     world.reset();
     accumulator = 0;
+    lastWarning = null;
+    lastWarnAt = -10;
     screen = SCREEN_PLAY;
     audio.click();
     announce('Survey begun. Eight worlds to chart.');
@@ -127,6 +133,14 @@ function runGame() {
   function step() {
     const thrust = input.thrust();
     const events = world.step(STEP, { tx: thrust.tx, ty: thrust.ty, brake: input.braking() });
+    // Proximity warning: a beep when a danger first appears (or changes kind).
+    const warning = dangerWarning(world.state);
+    if (warning && (lastWarning === null || warning.kind !== lastWarning.kind)
+      && world.state.time - lastWarnAt > 2) {
+      audio.warning();
+      lastWarnAt = world.state.time;
+    }
+    lastWarning = warning;
     if (events & EVENT_SCAN) audio.scanDone();
     if (events & EVENT_CHARTED) {
       audio.discovery();
