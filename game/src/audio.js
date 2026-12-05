@@ -65,6 +65,11 @@ export function createAudio() {
     thud() {
       tone(120, 0.22, 'sawtooth', 55);
     },
+    /** A short two-beep proximity warning: rising, urgent, but quiet. */
+    warning() {
+      tone(880, 0.07, 'square');
+      tone(880, 0.07, 'square', null, 0.11);
+    },
     /** Two falling notes when the survey ends badly. */
     alarm() {
       tone(392, 0.25, 'square');
