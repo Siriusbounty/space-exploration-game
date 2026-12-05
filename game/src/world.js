@@ -20,6 +20,32 @@ function distance(ax, ay, bx, by) {
   return Math.hypot(ax - bx, ay - by);
 }
 
+/**
+ * The two things the pilot must be warned about before they cost hull: a rock close
+ * enough to hit, and the star's corona heat zone closing in. A pure read of state —
+ * it never changes physics, fuel, scanning, or scoring; the renderer and the audio
+ * cue both read it, the world never acts on it.
+ */
+const ROCK_DANGER_MARGIN = 90;
+const CORONA_DANGER_MARGIN = 50;
+export function dangerWarning(state) {
+  const ship = state.ship;
+  let nearest = null;
+  let nearestGap = Infinity;
+  for (const rock of state.asteroids) {
+    const gap = distance(ship.x, ship.y, rock.x, rock.y) - rock.radius - SHIP.radius;
+    if (gap < nearestGap) { nearestGap = gap; nearest = rock; }
+  }
+  if (nearest && nearestGap < ROCK_DANGER_MARGIN) {
+    return { kind: 'rock', x: nearest.x, y: nearest.y, radius: nearest.radius, gap: nearestGap };
+  }
+  const starDistance = distance(ship.x, ship.y, WORLD.width / 2, WORLD.height / 2);
+  if (starDistance < STAR.coronaRadius + CORONA_DANGER_MARGIN) {
+    return { kind: 'corona', gap: starDistance - STAR.coronaRadius };
+  }
+  return null;
+}
+
 /** Lay the roster out in the sector: apart from each other, clear of the star and the edges. */
 function placePlanets(random) {
   const planets = [];
